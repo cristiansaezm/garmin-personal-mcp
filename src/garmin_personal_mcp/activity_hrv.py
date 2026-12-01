@@ -24,6 +24,8 @@ ALPHA1_MAX_ARTIFACT_PCT = 5.0
 ALPHA1_MIN_BEATS = 50
 THRESHOLD_FIT_MIN_WINDOWS = 6
 THRESHOLD_FIT_MIN_HR_SPREAD = 10
+THRESHOLD_FIT_MAX_R = -0.5
+THRESHOLD_FIT_MARGIN_BPM = 10
 
 
 def rr_intervals(fit: dict) -> list[float]:
@@ -65,7 +67,11 @@ def heart_rate_source(fit: dict) -> dict:
             wrist = True
         if not _external_heart_rate(device):
             continue
-        key = (device.get("device_index"), device.get("manufacturer"))
+        key = (
+            device.get("manufacturer"),
+            device.get("product"),
+            device.get("source_type"),
+        )
         manufacturer = device.get("manufacturer")
         sensors[key] = {
             "manufacturer": MANUFACTURERS.get(manufacturer, manufacturer),
@@ -234,7 +240,9 @@ def _window(beats, flags, start, end, km_at) -> dict:
 def threshold_estimate(rows: list[dict]) -> dict | None:
     """Heart rate where alpha1 crosses 0.75 (near the first ventilatory
     threshold) and 0.5 (near the second), from a straight-line fit of alpha1
-    against heart rate across the windows."""
+    against heart rate across the windows. Without a clear downward relation
+    (r above -0.5) there is no estimate, and a crossing more than 10 bpm
+    outside the heart rates seen is null rather than extrapolated."""
     points = [
         (w["heart_rate"], w["alpha1"])
         for w in rows
@@ -246,20 +254,39 @@ def threshold_estimate(rows: list[dict]) -> dict | None:
     if max(rates) - min(rates) < THRESHOLD_FIT_MIN_HR_SPREAD:
         return None
     slope = _slope(points)
-    if slope >= 0:
+    r = _correlation(points)
+    if slope >= 0 or r > THRESHOLD_FIT_MAX_R:
         return None
     mx = sum(rates) / len(rates)
     my = sum(a for _, a in points) / len(points)
+    low, high = (
+        min(rates) - THRESHOLD_FIT_MARGIN_BPM,
+        max(rates) + THRESHOLD_FIT_MARGIN_BPM,
+    )
 
-    def at(alpha: float) -> int:
-        return round(mx + (alpha - my) / slope)
+    def at(alpha: float) -> int | None:
+        rate = round(mx + (alpha - my) / slope)
+        if low <= rate <= high:
+            return rate
+        return None
 
     return {
         "hr_at_alpha1_0_75": at(0.75),
         "hr_at_alpha1_0_5": at(0.5),
+        "r": round(r, 2),
         "windows_used": len(points),
         "hr_range": [min(rates), max(rates)],
     }
+
+
+def _correlation(points: list[tuple[float, float]]) -> float:
+    mx = sum(x for x, _ in points) / len(points)
+    my = sum(y for _, y in points) / len(points)
+    sxx = sum((x - mx) ** 2 for x, _ in points)
+    syy = sum((y - my) ** 2 for _, y in points)
+    if not sxx or not syy:
+        return 0.0
+    return sum((x - mx) * (y - my) for x, y in points) / math.sqrt(sxx * syy)
 
 
 def analyze(fit: dict, window_s: int = 120) -> dict:

@@ -63,7 +63,7 @@ def test_a_strap_with_rr_intervals_is_a_chest_strap():
 
 def test_repeated_device_info_lists_a_sensor_once():
     writer = strap_run(noisy_beats(20))
-    device_info(writer, index=1, source=ANT_PLUS, kind=120, product=4227, name="HRM")
+    device_info(writer, index=3, source=ANT_PLUS, kind=120, product=4227, name="HRM")
     assert len(activity_hrv.heart_rate_source(decoded(writer))["sensors"]) == 1
 
 
@@ -140,6 +140,23 @@ def test_thresholds_come_from_alpha1_against_heart_rate():
     assert estimate["hr_at_alpha1_0_75"] == 152
     assert estimate["hr_at_alpha1_0_5"] == 165
     assert estimate["windows_used"] == 9
+    assert estimate["r"] == -1.0
+
+
+def test_threshold_crossings_far_outside_the_data_are_not_extrapolated():
+    rows = [
+        {"heart_rate": hr, "alpha1": 0.6 - (hr - 160) * 0.01}
+        for hr in range(160, 181, 2)
+    ]
+    estimate = activity_hrv.threshold_estimate(rows)
+    assert estimate["hr_at_alpha1_0_75"] is None
+    assert estimate["hr_at_alpha1_0_5"] == 170
+
+
+def test_no_threshold_estimate_without_a_clear_downward_trend():
+    rng = random.Random(3)
+    rows = [{"heart_rate": 140 + i, "alpha1": rng.uniform(0.3, 0.7)} for i in range(30)]
+    assert activity_hrv.threshold_estimate(rows) is None
 
 
 def test_thresholds_need_a_spread_of_heart_rates():

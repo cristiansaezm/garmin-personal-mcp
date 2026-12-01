@@ -633,9 +633,10 @@ async def garmin_get_activity_hrv(activity_id: int, window_s: int = 120) -> dict
     (box sizes 4-16 beats; only for windows under 5% artifacts). Alpha1 near
     1.0 is easy, near 0.75 marks roughly the first ventilatory threshold, and
     near 0.5 the second. summary.thresholds fits alpha1 against heart rate to
-    estimate the heart rate at 0.75 and 0.5; it needs at least 6 valid
-    windows spread over 10 bpm, and works best on a run that builds from
-    easy to hard. Without RR intervals, hrv is null and note says why.
+    estimate the heart rate at 0.75 and 0.5, with r for the fit; it needs at
+    least 6 valid windows spread over 10 bpm and r at or below -0.5, a
+    crossing more than 10 bpm outside the heart rates seen is null, and it
+    works best on a run that builds from easy to hard. Without RR intervals, hrv is null and note says why.
 
     activity_id: activityId from garmin_search_activities.
     """
