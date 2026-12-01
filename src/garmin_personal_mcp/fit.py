@@ -1,7 +1,8 @@
 """A small FIT decoder for the messages the activity-analysis tools need.
 
 Garmin's original activity file is a FIT file. This reads its records
-(second-by-second samples), laps, sessions, and time-in-zone messages, applies
+(second-by-second samples), laps, sessions, time-in-zone, beat-to-beat (HRV),
+and device-info messages, applies
 the FIT profile's scale and offset, and drops invalid values. Everything else
 in the file is skipped. It has no dependencies so the server stays light.
 """
@@ -33,6 +34,7 @@ BASE_TYPES = {
 }
 
 RECORD, LAP, SESSION, TIME_IN_ZONE = 20, 19, 18, 216
+HRV, DEVICE_INFO = 78, 23
 TIMESTAMP_FIELD = 253
 
 # global message number -> {field number: (name, scale, offset)}
@@ -101,6 +103,18 @@ PROFILE = {
         13: ("threshold_heart_rate", 1, 0),
         15: ("functional_threshold_power", 1, 0),
     },
+    HRV: {
+        0: ("time", 1000, 0),
+    },
+    DEVICE_INFO: {
+        253: ("timestamp", 1, 0),
+        0: ("device_index", 1, 0),
+        1: ("device_type", 1, 0),
+        2: ("manufacturer", 1, 0),
+        4: ("product", 1, 0),
+        25: ("source_type", 1, 0),
+        27: ("product_name", 1, 0),
+    },
 }
 
 COLLECTIONS = {
@@ -108,6 +122,8 @@ COLLECTIONS = {
     LAP: "laps",
     SESSION: "sessions",
     TIME_IN_ZONE: "time_in_zone",
+    HRV: "hrv",
+    DEVICE_INFO: "device_info",
 }
 
 
@@ -130,6 +146,8 @@ def _valid(value, invalid):
 
 
 def _value(raw: bytes, base_type: int, little: bool):
+    if base_type & 0x1F == 0x07:
+        return raw.split(b"\0")[0].decode("utf-8", "replace") or None
     code, size, invalid = BASE_TYPES.get(base_type & 0x1F, (None, 1, None))
     if code is None or len(raw) < size:
         return None
@@ -173,7 +191,8 @@ def _finish_lap(fields: dict) -> dict:
 
 def decode(data: bytes) -> dict:
     """Returns {"records": [...], "laps": [...], "sessions": [...],
-    "time_in_zone": [...]}, each a list of dicts keyed by field name.
+    "time_in_zone": [...], "hrv": [...], "device_info": [...]}, each a list of
+    dicts keyed by field name.
     Timestamps are Unix seconds."""
     result = {name: [] for name in COLLECTIONS.values()}
     position = 0

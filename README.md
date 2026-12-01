@@ -297,6 +297,7 @@ today. Tools that return a list wrap it as `{"results": [...]}`.
 | `garmin_get_activity_splits` | Even splits (1 km by default) computed from the activity's samples |
 | `garmin_get_activity_timeseries` | Pace, HR, power, cadence, and altitude averaged down to a few hundred points |
 | `garmin_get_activity_drift` | Cardiac drift: halves, quarters, and pace:HR / power:HR decoupling |
+| `garmin_get_activity_hrv` | Heart rate source (strap or wrist) and RMSSD / DFA alpha1 from the strap's RR intervals |
 | `garmin_get_activity_intervals` | The work repetitions of an interval session and how they faded |
 | `garmin_get_activity_zones_by_segment` | Time in HR and power zones for each stretch of an activity |
 | `garmin_compare_activities` | Several activities side by side, e.g. the same workout across weeks |
