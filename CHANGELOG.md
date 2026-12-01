@@ -8,12 +8,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `garmin_get_activity_hrv`: which sensor measured an activity's heart rate
-  (chest strap, other external sensor, or wrist), and, when a chest strap
-  logged RR intervals, RMSSD and DFA alpha1 per window with an estimate of
-  the heart rate at alpha1 0.75 and 0.5. Read from the activity's original
-  FIT file, so there is no new dependency.
-
 - `garmin_get_vo2max`: daily VO2 max estimates over any date range, from
   the Personal API's maxmet endpoint (fetched 31 days at a time).
 

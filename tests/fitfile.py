@@ -19,9 +19,6 @@ class FitWriter:
         local = self.define(global_num, fields)
         self.body += bytes([local])
         for _, base, value in fields:
-            if isinstance(value, bytes):
-                self.body += value
-                continue
             values = value if isinstance(value, list) else [value]
             self.body += struct.pack(f"<{len(values)}{CODES[base]}", *values)
 
@@ -33,9 +30,7 @@ class FitWriter:
             self.body += bytes([0x40 | local, 0, 0])
             self.body += struct.pack("<HB", global_num, len(fields))
             for num, base, value in fields:
-                size = _count(value)
-                if not isinstance(value, bytes):
-                    size *= struct.calcsize(CODES[base])
+                size = struct.calcsize(CODES[base]) * _count(value)
                 self.body += bytes([num, size, base])
         return self.local[key]
 
@@ -50,7 +45,7 @@ class FitWriter:
 
 
 def _count(value) -> int:
-    if isinstance(value, (list, bytes)):
+    if isinstance(value, list):
         return len(value)
     return 1
 
@@ -116,25 +111,3 @@ def zipped(data: bytes, name="1_ACTIVITY.fit") -> bytes:
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr(name, data)
     return buffer.getvalue()
-
-
-def hrv(writer, rr_ms: list[int]):
-    """Beat-to-beat intervals, five per message as a watch logs them."""
-    for i in range(0, len(rr_ms), 5):
-        chunk = rr_ms[i : i + 5]
-        chunk += [0xFFFF] * (5 - len(chunk))
-        writer.message(78, [(0, 0x84, chunk)])
-
-
-def device_info(writer, *, index, source, kind, manufacturer=1, product=0, name=None):
-    fields = [
-        (253, 0x86, fit_time(START)),
-        (0, 0x02, index),
-        (1, 0x02, kind),
-        (2, 0x84, manufacturer),
-        (4, 0x84, product),
-        (25, 0x00, source),
-    ]
-    if name is not None:
-        fields.append((27, 0x07, name.encode() + b"\0"))
-    writer.message(23, fields)
