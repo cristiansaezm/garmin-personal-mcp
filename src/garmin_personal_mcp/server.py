@@ -13,7 +13,6 @@ from . import (
     activities,
     activity_compare,
     activity_effort,
-    activity_hrv,
     activity_laps,
     activity_splits,
     activity_timeseries,
@@ -610,42 +609,6 @@ async def garmin_get_activity_timeseries(
             from_km=from_km,
             to_km=to_km,
         )
-    )
-
-
-@mcp.tool(title="Get activity heart rate source and HRV", annotations=READS_GARMIN)
-async def garmin_get_activity_hrv(activity_id: int, window_s: int = 120) -> dict:
-    """Which sensor measured an activity's heart rate, and beat-to-beat
-    variability from the RR intervals in its original FIT file.
-
-    heart_rate_source.source: chest_strap (an external heart rate sensor that
-    logged RR intervals; any brand or model), external_sensor (an external
-    heart rate sensor without RR intervals, such as an arm band or a strap
-    with HRV logging off), wrist (the watch's optical sensor), or unknown.
-    sensors lists each external heart rate sensor (manufacturer, product
-    number, name when the file has one, and connection).
-
-    With RR intervals, the activity is split into windows of window_s seconds
-    of beats (default 120, 60 to 300). Each window has its clock time from
-    the first beat, the approximate km (exact only without pauses), beats,
-    artifact_pct (beats outside 300-2000 ms or more than 20% from their
-    neighbors, which are left out), heart rate, RMSSD in ms, and DFA alpha1
-    (box sizes 4-16 beats; only for windows under 5% artifacts). Alpha1 near
-    1.0 is easy, near 0.75 marks roughly the first ventilatory threshold, and
-    near 0.5 the second. summary.thresholds fits alpha1 against heart rate to
-    estimate the heart rate at 0.75 and 0.5; it needs at least 6 valid
-    windows spread over 10 bpm, and works best on a run that builds from
-    easy to hard. Without RR intervals, hrv is null and note says why.
-
-    activity_id: activityId from garmin_search_activities.
-    """
-    if window_s < 60 or window_s > 300:
-        raise UserInputError(
-            f"window_s must be between 60 and 300 seconds (got {window_s}); "
-            "120 is the usual window for DFA alpha1."
-        )
-    return await fetch(
-        lambda c: activity_hrv.analyze(activities.load_fit(c, activity_id), window_s)
     )
 
 
